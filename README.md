@@ -66,12 +66,18 @@ flowchart TB
 - 스테이지 위치를 받으면 Y 이동과 Θ 회전을 적용하고 끝 스위치 레버도 함께 움직입니다.
 - 일반 PC에서 가볍게 동작하도록 Unity를 선택했습니다.
 
+![실제 장비](docs/images/hardware_stage.jpg)
+
+![Unity 시뮬레이터 보정 확인 화면](docs/images/unity_simulator.jpg)
+
 ### 2. 가상 카메라
 
 관련 파일: `Views.cs`의 `SemesView`
 
 - fx 4017.86, fy 4285.71, 해상도 3840×2160인 팀 `verify_web`의 알고리즘 입력 카메라 행렬로 장비 안에 가상 카메라를 배치했습니다.
 - 알고리즘 입력 영상은 3840×2160 8bit 흑백으로 생성합니다.
+
+![SEMES 실제 데이터 QR 사진](docs/images/semes_real_photo.jpg)
 
 ### 3. 모의 STM32
 
@@ -124,6 +130,8 @@ flowchart TD
 - 하드웨어 없이도 제어 웹의 동작을 확인할 수 있도록 `verify_web` 제어 웹의 카메라 칸에 `3D 시뮬레이터` 탭을 추가했습니다.
 - 웹 페이지가 `/api/events`로 받은 스테이지 위치를 Unity WebGL에 넘기면 3D 장비가 해당 위치와 각도에 맞춰 움직입니다. 장비에는 아무 명령도 보내지 않습니다.
 - 이동 중에는 축별 이동량과 예상 시간으로 자세를 추정하고 끝나면 보고된 위치로 맞춥니다. `과장 ×10` 버튼으로 센터 대비 움직임을 10배 키워 확인할 수 있습니다.
+
+![제어 웹의 3D 시뮬레이터 탭](docs/images/web_3d_tab.png)
 
 ## 폴더 역할
 
