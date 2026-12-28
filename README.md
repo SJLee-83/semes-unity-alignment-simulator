@@ -19,6 +19,45 @@ SSAFY 15기 자율 프로젝트(SEMES 기업 연계, 비전 기반 2축 로봇 �
 
 ## 작동 로직
 
+```mermaid
+flowchart TB
+    U["Unity 시뮬레이터<br/>App.cs"]
+
+    subgraph ST["스테이지 연결 — 연결·설정 탭에서 선택"]
+        M["모의 STM32<br/>Stage.cs MockStage"]
+        L["실제 STM32 통신<br/>StageLink.cs LinkStage"]
+        PB["라즈베리파이 중계<br/>PiBridge/pi_bridge.py"]
+        S["STM32 스테이지"]
+    end
+
+    subgraph CM["카메라 연결 — 연결·설정 탭에서 선택"]
+        SC["가상 카메라<br/>Views.cs SemesView, CameraLink.cs SimCam"]
+        PC["파이 카메라 수신<br/>CameraLink.cs PiCam"]
+        CAM["파이 카메라"]
+    end
+
+    subgraph WEB["제어 웹 3D 칸"]
+        VW["제어 웹 verify_web<br/>verify_web_3d/app.py"]
+        JS["웹 페이지<br/>viewer3d.js, YTViewer/index.html"]
+        WG["Unity WebGL 3D 장비<br/>Viewer.cs"]
+    end
+
+    U -->|모의| M
+    U -->|"USB COM 직접 또는 TCP"| L
+    L -->|"시리얼 프레임 COM"| S
+    L -->|"TCP 5555"| PB
+    PB -->|"시리얼 115200"| S
+
+    U -->|"렌더링"| SC
+    U --> PC
+    PC -->|"HTTP 8091 /video /settle"| PB
+    PC -->|"HTTP /frame 120초"| PB
+    PB -->|"picamera2"| CAM
+
+    VW -->|"SSE /api/events 스테이지 위치"| JS
+    JS -->|"SendMessage OnState"| WG
+```
+
 1. **제작 목적과 장비 모델** (`Geo.cs`, `Rig.cs`)
    - 팀이 만든 스테이지의 웹 3D 도면 좌표를 Unity 좌표로 옮겨 장비 외관부터 만들었습니다.
    - 출력 부품 STL 15개와 상자·원기둥으로 장비 전체를 그리고, 부품 23종마다 구매품인지 출력품인지와 위치, 고정 방법을 담은 설명 카드를 보여 줍니다.
@@ -38,6 +77,23 @@ SSAFY 15기 자율 프로젝트(SEMES 기업 연계, 비전 기반 2축 로봇 �
    - 자동 점검(`-ytselftest <폴더>`)은 위 검사 → Y 원점 복귀 → Θ 원점 → 랜덤 시작 위치 이동 → 자동 보정 → 기록·연결 화면 캡처 순서로 돌고 결과를 폴더에 남깁니다.
    - 자동 보정은 흔들림 대기, 촬영, 추론, 보정 이동을 최대 20회 반복합니다. 매 회차에 알고리즘이 추론한 값과 스테이지의 실제 오차(STATUS 위치 − 센터)를 함께 기록하고, 허용 오차(기본 Y ±0.045 mm, Θ ±0.01°) 안에 들어오면 끝납니다.
    - 이동은 항상 −쪽 접근점을 거쳐 + 방향으로 들어가 백래시 방향을 통일합니다. 한 번 이동 한도(기본 Y 2 mm, Θ 1°)를 넘는 명령은 보내지 않고 멈춥니다.
+
+   ```mermaid
+   flowchart TD
+       A["Y 원점 복귀, Θ 지금 자리를 0으로<br/>VerifyRunner HomeJob"] --> C["시작 위치로 이동<br/>랜덤 시작 위치 또는 지정 위치 버튼, −쪽 접근점 경유"]
+       C --> B["센터 기준 사진 자동 촬영<br/>기준이 없거나 60분 지났을 때, 끝나면 원래 자리로 복귀"]
+       B --> D["흔들림 대기<br/>Settle"]
+       D --> E["촬영 3840×2160 흑백<br/>Capture"]
+       E --> F["추론: 알고리즘 실행기 또는 모의 추론<br/>Observe"]
+       F --> G{"추론값이 허용 오차 안인가<br/>Y ±0.045 mm, Θ ±0.01°"}
+       G -->|"안"| H["완료<br/>converged"]
+       G -->|"밖"| I{"이동량이 한 번 이동 한도 안인가<br/>Y 2 mm, Θ 1°"}
+       I -->|"넘음"| J["이동하지 않고 정지<br/>RunError"]
+       I -->|"안"| K["보정 이동<br/>−쪽 접근점 경유 후 + 방향"]
+       K --> L{"회차가 최대 20회를 넘었는가"}
+       L -->|"아니오"| D
+       L -->|"예"| M["수렴하지 못함으로 종료<br/>max_trials"]
+   ```
    - 알고리즘 실행기가 없으면 실제 오차에 잡음(Y 0.008 mm, Θ 0.002°)을 더한 모의 추론을 씁니다. 실물 스테이지는 시뮬레이터 카메라로 보정하지 않도록 막아 두었습니다.
 
 5. **실제 파이 연동과 사진 수신 시간 수정** (`StageLink.cs`, `CameraLink.cs`, `PiBridge/pi_bridge.py`)
